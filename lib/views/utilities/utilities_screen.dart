@@ -7,7 +7,9 @@ import 'age_view.dart';
 import 'unit_view.dart';
 
 class UtilitiesScreen extends StatelessWidget {
-  const UtilitiesScreen({super.key});
+  final bool isActive;
+
+  const UtilitiesScreen({super.key, this.isActive = true});
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +38,9 @@ class UtilitiesScreen extends StatelessWidget {
             ],
           ),
         ),
-        body: const Column(
+        body: Column(
           children: [
-            Expanded(
+            const Expanded(
               child: TabBarView(
                 children: [
                   BmiView(),
@@ -47,7 +49,7 @@ class UtilitiesScreen extends StatelessWidget {
                 ],
               ),
             ),
-            BannerAdWidget(),
+            BannerAdWidget(isActive: isActive),
           ],
         ),
       ),

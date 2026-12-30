@@ -8,7 +8,9 @@ import 'sip_view.dart';
 import 'discount_view.dart';
 
 class FinancialScreen extends StatelessWidget {
-  const FinancialScreen({super.key});
+  final bool isActive;
+
+  const FinancialScreen({super.key, this.isActive = true});
 
   @override
   Widget build(BuildContext context) {
@@ -40,9 +42,9 @@ class FinancialScreen extends StatelessWidget {
             ],
           ),
         ),
-        body: const Column(
+        body: Column(
           children: [
-            Expanded(
+            const Expanded(
               child: TabBarView(
                 children: [
                   GstView(),
@@ -52,7 +54,7 @@ class FinancialScreen extends StatelessWidget {
                 ],
               ),
             ),
-            BannerAdWidget(),
+            BannerAdWidget(isActive: isActive),
           ],
         ),
       ),

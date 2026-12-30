@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/ads/ad_helper.dart';
-import '../../core/ads/banner_ad_widget.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/haptic_service.dart';
 
@@ -205,7 +204,6 @@ class _GstInvoiceScreenState extends State<GstInvoiceScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const BannerAdWidget(),
           ],
         ),
       ),
@@ -214,7 +212,6 @@ class _GstInvoiceScreenState extends State<GstInvoiceScreen> {
 
   void _shareInvoice() {
     HapticService.mediumClick();
-    AdHelper.showInterstitialAd();
     final buffer = StringBuffer();
     buffer.writeln('🧾 *TAX INVOICE / BILL*');
     buffer.writeln('--------------------------------');
@@ -232,11 +229,18 @@ class _GstInvoiceScreenState extends State<GstInvoiceScreen> {
     buffer.writeln('--------------------------------');
     buffer.writeln('Generated with Smart Calculator App');
 
-    SharePlus.instance.share(
-      ShareParams(
-        text: buffer.toString(),
-        subject: 'Tax Invoice from ${_shopController.text}',
-      ),
+    final invoiceText = buffer.toString();
+    final invoiceSubject = 'Tax Invoice from ${_shopController.text}';
+
+    AdHelper.showInterstitialAd(
+      onComplete: () {
+        SharePlus.instance.share(
+          ShareParams(
+            text: invoiceText,
+            subject: invoiceSubject,
+          ),
+        );
+      },
     );
   }
 }

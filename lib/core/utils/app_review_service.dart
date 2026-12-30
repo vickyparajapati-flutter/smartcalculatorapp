@@ -138,7 +138,7 @@ class AppReviewService {
                             ),
                           ),
                           Text(
-                            'Version 1.0.0 • All-in-One Utility',
+                            'Version 1.0.1 • All-in-One Utility',
                             style: GoogleFonts.outfit(
                               fontSize: 12,
                               color: AppColors.darkTextSecondary,

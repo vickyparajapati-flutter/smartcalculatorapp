@@ -54,8 +54,14 @@ class _VaultHomeScreenState extends State<VaultHomeScreen> {
               onPressed: () {
                 HapticService.mediumClick();
                 vault.lock();
-                AdHelper.showInterstitialAd();
-                Navigator.pop(context);
+                final navigator = Navigator.of(context);
+                AdHelper.showInterstitialAd(
+                  onComplete: () {
+                    if (navigator.canPop()) {
+                      navigator.pop();
+                    }
+                  },
+                );
               },
             ),
           ],

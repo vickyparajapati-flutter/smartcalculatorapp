@@ -25,19 +25,17 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  final List<Widget> _screens = [
-    const CalculatorScreen(),
-    const DashboardScreen(),
-    const FinancialScreen(),
-    const UtilitiesScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        children: [
+          const CalculatorScreen(),
+          const DashboardScreen(),
+          FinancialScreen(isActive: _currentIndex == 2),
+          UtilitiesScreen(isActive: _currentIndex == 3),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,

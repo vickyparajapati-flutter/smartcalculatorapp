@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AdHelper {
   // Uses Google's official test ad unit IDs in Debug Mode automatically (flutter run).
@@ -45,22 +46,48 @@ class AdHelper {
     return '';
   }
 
-  // ==================== AD MANAGERS & COOLDOWNS ====================
+  // ==================== POLICY-SAFE AD MANAGERS & CAPS ====================
+  static const String _firstLaunchPrefKey = 'admob_has_launched_before';
+
+  static final DateTime _sessionStartTime = DateTime.now();
+  static bool _isReturningUser = false;
+
   static InterstitialAd? _interstitialAd;
   static bool _isInterstitialLoading = false;
+  static bool _isShowingInterstitial = false;
   static DateTime? _lastInterstitialShownTime;
-  static const Duration _interstitialCooldown = Duration(seconds: 45);
+  static int _interstitialShownInSession = 0;
+  static VoidCallback? _pendingInterstitialCallback;
+
+  // Strict AdMob-safe limits to prevent "More ads than content" violations
+  static const Duration _interstitialStartupGrace = Duration(seconds: 90);
+  static const Duration _interstitialCooldown = Duration(minutes: 3);
+  static const int _maxInterstitialsPerSession = 2;
 
   static AppOpenAd? _appOpenAd;
   static bool _isAppOpenLoading = false;
   static bool _isShowingAppOpen = false;
+  static DateTime? _lastAppOpenShownTime;
+  static const Duration _appOpenCooldown = Duration(minutes: 30);
+
+  static bool get _isAnyFullScreenAdShowing => _isShowingInterstitial || _isShowingAppOpen;
 
   static Future<void> initialize() async {
     if (kIsWeb) return;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      _isReturningUser = prefs.getBool(_firstLaunchPrefKey) ?? false;
+      if (!_isReturningUser) {
+        await prefs.setBool(_firstLaunchPrefKey, true);
+      }
+
       await MobileAds.instance.initialize();
+
+      // Only preload App Open Ad for returning users (never interrupt first launch)
+      if (_isReturningUser) {
+        loadAppOpenAd();
+      }
       loadInterstitialAd();
-      loadAppOpenAd();
     } catch (e) {
       debugPrint('AdMob initialization error: $e');
     }
@@ -69,6 +96,8 @@ class AdHelper {
   // ---------- INTERSTITIAL ADS ----------
   static void loadInterstitialAd() {
     if (kIsWeb || _isInterstitialLoading || _interstitialAd != null) return;
+    if (_interstitialShownInSession >= _maxInterstitialsPerSession) return;
+
     final adUnitId = interstitialAdUnitId;
     if (adUnitId.isEmpty) return;
 
@@ -81,14 +110,21 @@ class AdHelper {
           _interstitialAd = ad;
           _isInterstitialLoading = false;
           _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
+            onAdShowedFullScreenContent: (ad) {
+              _isShowingInterstitial = true;
+            },
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
               _interstitialAd = null;
+              _isShowingInterstitial = false;
+              _runPendingInterstitialCallback();
               loadInterstitialAd();
             },
             onAdFailedToShowFullScreenContent: (ad, error) {
               ad.dispose();
               _interstitialAd = null;
+              _isShowingInterstitial = false;
+              _runPendingInterstitialCallback();
               loadInterstitialAd();
             },
           );
@@ -102,31 +138,49 @@ class AdHelper {
     );
   }
 
+  static void _runPendingInterstitialCallback() {
+    final cb = _pendingInterstitialCallback;
+    _pendingInterstitialCallback = null;
+    cb?.call();
+  }
+
   static void showInterstitialAd({VoidCallback? onComplete}) {
-    if (kIsWeb) {
+    if (kIsWeb || _isAnyFullScreenAdShowing) {
       onComplete?.call();
       return;
     }
 
+    // Never show interstitials during initial session grace period or beyond session cap
     final now = DateTime.now();
-    if (_lastInterstitialShownTime != null && now.difference(_lastInterstitialShownTime!) < _interstitialCooldown) {
+    if (now.difference(_sessionStartTime) < _interstitialStartupGrace) {
+      onComplete?.call();
+      return;
+    }
+    if (_interstitialShownInSession >= _maxInterstitialsPerSession) {
+      onComplete?.call();
+      return;
+    }
+    if (_lastInterstitialShownTime != null &&
+        now.difference(_lastInterstitialShownTime!) < _interstitialCooldown) {
       onComplete?.call();
       return;
     }
 
     if (_interstitialAd != null) {
       _lastInterstitialShownTime = now;
+      _interstitialShownInSession++;
+      _pendingInterstitialCallback = onComplete;
+      _isShowingInterstitial = true;
       _interstitialAd!.show();
-      onComplete?.call();
     } else {
       loadInterstitialAd();
       onComplete?.call();
     }
   }
 
-  // ---------- APP OPEN ADS (LAUNCH AD) ----------
+  // ---------- APP OPEN ADS (RETURNING USERS ONLY) ----------
   static void loadAppOpenAd() {
-    if (kIsWeb || _isAppOpenLoading || _appOpenAd != null) return;
+    if (kIsWeb || !_isReturningUser || _isAppOpenLoading || _appOpenAd != null) return;
     final adUnitId = appOpenAdUnitId;
     if (adUnitId.isEmpty) return;
 
@@ -139,17 +193,18 @@ class AdHelper {
           _appOpenAd = ad;
           _isAppOpenLoading = false;
           _appOpenAd!.fullScreenContentCallback = FullScreenContentCallback(
+            onAdShowedFullScreenContent: (ad) {
+              _isShowingAppOpen = true;
+            },
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
               _appOpenAd = null;
               _isShowingAppOpen = false;
-              loadAppOpenAd();
             },
             onAdFailedToShowFullScreenContent: (ad, error) {
               ad.dispose();
               _appOpenAd = null;
               _isShowingAppOpen = false;
-              loadAppOpenAd();
             },
           );
         },
@@ -163,7 +218,21 @@ class AdHelper {
   }
 
   static void showAppOpenAdIfAvailable() {
-    if (kIsWeb || _isShowingAppOpen || _appOpenAd == null) return;
+    if (kIsWeb || !_isReturningUser || _isAnyFullScreenAdShowing || _appOpenAd == null) {
+      return;
+    }
+
+    final now = DateTime.now();
+    if (_lastAppOpenShownTime != null &&
+        now.difference(_lastAppOpenShownTime!) < _appOpenCooldown) {
+      return;
+    }
+    if (_lastInterstitialShownTime != null &&
+        now.difference(_lastInterstitialShownTime!) < const Duration(seconds: 60)) {
+      return;
+    }
+
+    _lastAppOpenShownTime = now;
     _isShowingAppOpen = true;
     _appOpenAd!.show();
   }
