@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/ads/ad_helper.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/utils/app_update_service.dart';
 import '../../core/utils/haptic_service.dart';
 import '../calculator/calculator_screen.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -22,6 +23,12 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AdHelper.showAppOpenAdIfAvailable();
+      // Delay update check slightly so it never collides with startup UI or App Open ad
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) {
+          AppUpdateService.checkForUpdate(context);
+        }
+      });
     });
   }
 

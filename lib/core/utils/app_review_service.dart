@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../constants/app_colors.dart';
+import 'app_update_service.dart';
 import 'haptic_service.dart';
 
 class AppReviewService {
@@ -83,16 +84,18 @@ class AppReviewService {
 
   /// 5. Show Sleek Options Bottom Sheet
   static void showMoreOptionsSheet(BuildContext context) {
+    final parentContext = context;
     HapticService.lightClick();
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.darkCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -138,7 +141,7 @@ class AppReviewService {
                             ),
                           ),
                           Text(
-                            'Version 1.0.1 • All-in-One Utility',
+                            'Version 1.0.2 • All-in-One Utility',
                             style: GoogleFonts.outfit(
                               fontSize: 12,
                               color: AppColors.darkTextSecondary,
@@ -160,8 +163,8 @@ class AppReviewService {
                   title: 'Rate Us (5 Stars)',
                   subtitle: 'Support us with a 5-star review on Google Play',
                   onTap: () {
-                    Navigator.pop(context);
-                    rateApp(context);
+                    Navigator.pop(sheetContext);
+                    rateApp(parentContext);
                   },
                 ),
 
@@ -172,31 +175,43 @@ class AppReviewService {
                   title: 'Share with Friends',
                   subtitle: 'Spread the word via WhatsApp, Telegram, etc.',
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(sheetContext);
                     shareApp();
                   },
                 ),
 
-                // 3. Privacy Policy
+                // 3. Check for Updates
+                _buildOptionTile(
+                  icon: Icons.system_update_rounded,
+                  iconColor: const Color(0xFFA78BFA),
+                  title: 'Check for Updates',
+                  subtitle: 'Get the latest features & improvements from Play Store',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    AppUpdateService.checkForUpdate(parentContext, manual: true);
+                  },
+                ),
+
+                // 4. Privacy Policy
                 _buildOptionTile(
                   icon: Icons.privacy_tip_outlined,
                   iconColor: const Color(0xFF38BDF8),
                   title: 'Privacy Policy',
                   subtitle: 'Read our secure offline-first data protection policy',
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(sheetContext);
                     openPrivacyPolicy();
                   },
                 ),
 
-                // 4. Contact Developer Support
+                // 5. Contact Developer Support
                 _buildOptionTile(
                   icon: Icons.mail_outline_rounded,
                   iconColor: const Color(0xFF34D399),
                   title: 'Feedback & Support',
                   subtitle: 'Send feedback directly to hello@aianthro.com',
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(sheetContext);
                     contactSupport();
                   },
                 ),
